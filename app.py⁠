@@ -1,0 +1,181 @@
+import streamlit as st
+
+# --- 1. ตั้งค่าหน้าเพจ & CSS Glassmorphism ---
+st.set_page_config(page_title="Ultimate Baccarat AI", page_icon="💎", layout="centered")
+
+st.markdown("""
+<style>
+    .stApp { background: linear-gradient(135deg, #0f2027, #203a43, #2c5364); color: white; }
+    h1 { text-align: center; font-weight: 900; text-shadow: 2px 2px 10px rgba(0,0,0,0.5); }
+    .glass-box {
+        background: rgba(255, 255, 255, 0.05); border-radius: 16px; box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1);
+        padding: 20px; text-align: center; margin-bottom: 20px;
+    }
+    @keyframes pulse-red { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 75, 75, 0.7); } 70% { transform: scale(1.1); box-shadow: 0 0 0 20px rgba(255, 75, 75, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 75, 75, 0); } }
+    @keyframes pulse-blue { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(30, 144, 255, 0.7); } 70% { transform: scale(1.1); box-shadow: 0 0 0 20px rgba(30, 144, 255, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(30, 144, 255, 0); } }
+    @keyframes pulse-green { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 250, 154, 0.7); } 70% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(0, 250, 154, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 250, 154, 0); } }
+    .pulse-B { display: inline-block; width: 120px; height: 120px; border-radius: 50%; line-height: 120px; font-size: 60px; font-weight: 900; color: white; background: radial-gradient(circle, #ff4b4b, #990000); animation: pulse-red 1.5s infinite; margin: 15px 0; }
+    .pulse-P { display: inline-block; width: 120px; height: 120px; border-radius: 50%; line-height: 120px; font-size: 60px; font-weight: 900; color: white; background: radial-gradient(circle, #1e90ff, #000066); animation: pulse-blue 1.5s infinite; margin: 15px 0; }
+    .pulse-W { display: inline-block; width: 100px; height: 100px; border-radius: 50%; line-height: 100px; font-size: 40px; font-weight: 900; color: #333; background: radial-gradient(circle, #00fa9a, #008000); animation: pulse-green 2s infinite; margin: 15px 0; }
+    .stButton>button { height: 70px; border-radius: 12px; font-size: 22px !important; font-weight: 900; }
+    .roadmap-container { display: grid; grid-template-rows: repeat(6, 35px); grid-auto-flow: column; grid-auto-columns: 35px; gap: 2px; overflow-x: auto; background: rgba(255, 255, 255, 0.9); padding: 10px; border-radius: 12px; margin-bottom: 15px; }
+    .dot { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: bold; color: white; box-shadow: inset 0 0 5px rgba(0,0,0,0.5); }
+    .dot-B { background-color: #E63946; } .dot-P { background-color: #457B9D; } .dot-T { background-color: #2A9D8F; } .empty { background-color: transparent; border: 1px solid #ccc; box-shadow: none; }
+</style>
+""", unsafe_allow_html=True)
+
+if 'history' not in st.session_state: st.session_state.history = []
+if 'last_pred' not in st.session_state: st.session_state.last_pred = None
+if 'feedback' not in st.session_state: st.session_state.feedback = None
+
+if st.session_state.feedback == 'win':
+    st.balloons()
+    st.success("🎉 สุดยอด! AI พาบวกเต็มๆ รับทรัพย์ครับ!")
+    st.session_state.feedback = None
+elif st.session_state.feedback == 'loss':
+    st.snow()
+    st.error("😢 พลาดไปนิด ไพ่เปลี่ยนทรง ลุยกันใหม่ไม้หน้า!")
+    st.session_state.feedback = None
+
+# --- 3. เครื่องยนต์วิเคราะห์ระดับ Ultimate (เสริมระบบ Macro & Contrarian) ---
+def analyze_ultimate(history):
+    main = [x for x in history if x != 'T'] 
+    if len(main) < 3: return "WAIT", 0, "รอเปิดไพ่", "⏳ ต้องการข้อมูลแพ้ชนะอย่างน้อย 3 ตา"
+
+    vote_B = 0; vote_P = 0; reasons = []
+    
+    total_hands = len(main)
+    total_B = main.count('B'); total_P = main.count('P')
+    recent_10 = main[-10:] if total_hands >= 10 else main
+    recent_B = recent_10.count('B'); recent_P = recent_10.count('P')
+
+    current_streak_color = main[-1]
+    current_streak = 0
+    for i in reversed(main):
+        if i == current_streak_color: current_streak += 1
+        else: break
+
+    # [PART A: Micro Patterns]
+    if current_streak == 2 and main[-3:-2] != [current_streak_color]:
+        reasons.append("✂️ สูตร 2 ตัวตัด")
+        if current_streak_color == 'B': vote_P += 25
+        else: vote_B += 25
+    elif current_streak == 3:
+        reasons.append("🔪 สูตร 3 ตัวตัด")
+        if current_streak_color == 'B': vote_P += 30
+        else: vote_B += 30
+    elif current_streak == 4:
+        reasons.append("🛑 สูตร 4 ตัวตัด")
+        if current_streak_color == 'B': vote_P += 35
+        else: vote_B += 35
+    elif current_streak > 4:
+        reasons.append("🐉 เค้ามังกรไหล")
+        if current_streak_color == 'B': vote_B += 40
+        else: vote_P += 40
+
+    if main[-3:] == ['P', 'B', 'P']: vote_B += 25; reasons.append("🏓 ปิงปอง")
+    elif main[-3:] == ['B', 'P', 'B']: vote_P += 25; reasons.append("🏓 ปิงปอง")
+    
+    if len(main) >= 4:
+        if main[-4:] == ['P', 'P', 'B', 'B']: vote_P += 25; reasons.append("👯 ลูกคู่")
+        elif main[-4:] == ['B', 'B', 'P', 'P']: vote_B += 25; reasons.append("👯 ลูกคู่")
+
+    # [PART B: Macro Logic & Contrarian]
+    if total_hands >= 15:
+        b_ratio = total_B / total_hands
+        p_ratio = total_P / total_hands
+        if b_ratio >= 0.65 and main[-1] == 'B' and current_streak < 4:
+            vote_P += 20; reasons.append("⚠️ สถิติแดงอิ่มตัว (Overbought) โอกาสสวนน้ำเงินสูงมาก")
+        elif p_ratio >= 0.65 and main[-1] == 'P' and current_streak < 4:
+            vote_B += 20; reasons.append("⚠️ สถิติน้ำเงินอิ่มตัว (Overbought) โอกาสสวนแดงสูงมาก")
+
+    if len(recent_10) == 10:
+        if recent_B >= 7 and vote_P > vote_B:
+            vote_B += 15; vote_P -= 10
+            reasons.append("🚨 พบเค้าไพ่หลอก! 10 ตาหลังแดงดุจัด AI สั่งหักล้างสูตรเพื่อตามเทรนด์แดง")
+        elif recent_P >= 7 and vote_B > vote_P:
+            vote_P += 15; vote_B -= 10
+            reasons.append("🚨 พบเค้าไพ่หลอก! 10 ตาหลังน้ำเงินดุจัด AI สั่งหักล้างสูตรเพื่อตามเทรนด์น้ำเงิน")
+
+    if vote_B == 0 and vote_P == 0 and total_hands >= 6:
+        if total_B > total_P: vote_B += 20; reasons.append("🌪️ เค้าไพ่หลุดทรง AI เกาะสถิติหลักของขอน (เลือกแดง)")
+        elif total_P > total_B: vote_P += 20; reasons.append("🌪️ เค้าไพ่หลุดทรง AI เกาะสถิติหลักของขอน (เลือกน้ำเงิน)")
+
+    # [สรุปผลการวิเคราะห์]
+    if vote_B > vote_P: action = "B"; conf = min(60 + vote_B, 99)
+    elif vote_P > vote_B: action = "P"; conf = min(60 + vote_P, 99)
+    else: action = "WAIT"; conf = 0; reasons = ["⚖️ กราฟตีกัน/คะแนนสูสี แนะนำให้ข้ามเพื่อดูเชิง"]
+
+    if conf >= 85: advice = "🔥 ความมั่นใจสูงมาก! สถิติ+เค้าไพ่เข้าทาง อัดไม้หนัก (Unit x2)"
+    elif conf >= 70: advice = "✅ เค้าไพ่ตรงตามสถิติ เดินเงินปกติ (Unit x1)"
+    else: advice = "⚠️ กราฟเริ่มมีความเสี่ยง เดินเบาๆ หรือรอข้ามตา"
+
+    return action, conf, advice, "<br>".join(reasons)
+
+def render_roadmap(history):
+    html = '<div class="roadmap-container">'
+    for outcome in history:
+        if outcome == 'B': html += '<div class="dot dot-B">B</div>'
+        elif outcome == 'P': html += '<div class="dot dot-P">P</div>'
+        else: html += '<div class="dot dot-T">T</div>'
+    total_cells = max(len(history) + (6 - (len(history) % 6) if len(history) % 6 != 0 else 0), 60)
+    for _ in range(total_cells - len(history)): html += '<div class="dot empty"></div>'
+    html += '</div>'
+    return html
+
+# --- 5. UI ส่วนควบคุมหลัก ---
+st.markdown("<h1>💎 AI Baccarat Ultimate</h1>", unsafe_allow_html=True)
+
+clicked_btn = None
+col1, col2, col3 = st.columns(3)
+with col1:
+    if st.button("🔵 PLAYER", use_container_width=True): clicked_btn = 'P'
+with col2:
+    if st.button("🟢 TIE", use_container_width=True): clicked_btn = 'T'
+with col3:
+    if st.button("🔴 BANKER", use_container_width=True): clicked_btn = 'B'
+
+if clicked_btn:
+    predicted = st.session_state.last_pred
+    if predicted in ['B', 'P']:
+        if clicked_btn == predicted: st.session_state.feedback = 'win'
+        elif clicked_btn != 'T': st.session_state.feedback = 'loss'
+    st.session_state.history.append(clicked_btn)
+    st.rerun()
+
+col_del, col_clear = st.columns(2)
+with col_del:
+    if st.button("↩️ ลบตาสุดท้าย", use_container_width=True) and st.session_state.history:
+        st.session_state.history.pop(); st.session_state.last_pred = None; st.rerun()
+with col_clear:
+    if st.button("🔄 ล้างขอนใหม่", use_container_width=True):
+        st.session_state.history = []; st.session_state.last_pred = None; st.rerun()
+
+# --- 6. ส่วนแสดงผล AI และตาราง ---
+st.markdown(render_roadmap(st.session_state.history), unsafe_allow_html=True)
+action, conf, advice, logic_reasons = analyze_ultimate(st.session_state.history)
+st.session_state.last_pred = action
+
+if len([x for x in st.session_state.history if x != 'T']) >= 3:
+    st.markdown('<div class="glass-box">', unsafe_allow_html=True)
+    st.markdown("<p style='color: #ddd; font-size: 16px;'>🤖 AI วิเคราะห์ไม้ต่อไปให้แทง:</p>", unsafe_allow_html=True)
+    
+    if action == "B":
+        st.markdown('<div class="pulse-B">B</div><h2 style="color: #FF4B4B;">BANKER (แดง)</h2>', unsafe_allow_html=True)
+    elif action == "P":
+        st.markdown('<div class="pulse-P">P</div><h2 style="color: #1E90FF;">PLAYER (น้ำเงิน)</h2>', unsafe_allow_html=True)
+    else:
+        st.markdown('<div class="pulse-W">⏳</div><h2 style="color: #00FA9A;">รอข้าม (SKIP)</h2>', unsafe_allow_html=True)
+        
+    st.markdown(f"<h3>ความมั่นใจ: {conf}%</h3>", unsafe_allow_html=True)
+    st.markdown(f"<p style='color: #FFD700; font-size: 18px; font-weight: bold;'>{advice}</p>", unsafe_allow_html=True)
+    
+    if 'T' not in st.session_state.history[-8:]:
+         st.warning("🎯 **Tie Alert:** ไพ่ไม่ออกเสมอมาระยะหนึ่งแล้ว แนะนำติดเสมอ (Tie) ไว้เบาๆ 1 ไม้ครับ")
+
+    st.markdown("<hr style='border-color: rgba(255,255,255,0.2);'>", unsafe_allow_html=True)
+    st.markdown(f"<p style='color: #ccc; font-size: 14px; text-align: left;'><b>🎯 เหตุผลการตัดสินใจ:</b><br>{logic_reasons}</p>", unsafe_allow_html=True)
+    st.markdown('</div>', unsafe_allow_html=True)
+else:
+    st.info("⚠️ ป้อนข้อมูล แดง หรือ น้ำเงิน เพิ่มอีกนิด เพื่อให้ระบบเริ่มทำงานครับ")
